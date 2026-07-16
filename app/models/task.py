@@ -1,10 +1,10 @@
 import enum
-from datetime import datetime
 
-from sqlalchemy import Column, DateTime, Enum as SQLEnum, ForeignKey, Integer, JSON, String, text
+from sqlalchemy import Column, DateTime, Enum as SQLEnum, ForeignKey, Integer, JSON, String, Text, text
 from sqlalchemy.dialects.postgresql import UUID
 
 from app.db.database import Base
+from app.utils.time import utcnow
 
 
 class TaskStatus(str, enum.Enum):
@@ -22,13 +22,13 @@ class Tasks(Base):
     payload = Column(JSON, nullable=False)
     result = Column(JSON, nullable=True)
     status = Column(SQLEnum(TaskStatus, native_enum=False), default=TaskStatus.PENDING, nullable=False)
-    created_at = Column(DateTime, default=datetime.now)
-    started_at = Column(DateTime, nullable=True)
-    finished_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    finished_at = Column(DateTime(timezone=True), nullable=True)
     retry_count = Column(Integer, default=0, nullable=False)
 
 
 class FailedTasks(Base):
     __tablename__ = "failed_tasks"
     task_id = Column(UUID(as_uuid=True), ForeignKey("tasks.id"), primary_key=True)
-    fail_reason = Column(String, nullable=False)
+    fail_reason = Column(Text, nullable=False)
