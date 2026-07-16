@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "task-queue"
 version = "0.1.0"
@@ -9,6 +13,11 @@ dependencies = [
     "fastapi[all]>=0.139.0",
     "psycopg2-binary>=2.9.12",
     "pydantic>=2.13.4",
+    "alembic>=1.14.0",
     "sqlalchemy>=2.0.51",
     "uvicorn>=0.51.0",
 ]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
