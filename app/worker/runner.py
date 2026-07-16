@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 
 from sqlalchemy.orm import Session
@@ -6,6 +7,8 @@ from app.core.config import settings
 from app.executors.registry import get_executor
 from app.models.task import FailedTasks, TaskStatus, Tasks
 from app.utils.time import utcnow
+
+logger = logging.getLogger(__name__)
 
 
 def recover_stale_tasks(db: Session) -> None:
@@ -16,6 +19,12 @@ def recover_stale_tasks(db: Session) -> None:
         .all()
     )
     for task in stale_tasks:
+        logger.warning(
+            "Recovering stale task %s (%s), running since %s",
+            task.id,
+            task.task_name,
+            task.started_at,
+        )
         task.status = TaskStatus.PENDING
         task.started_at = None
     if stale_tasks:
@@ -39,6 +48,7 @@ def poll_next_task(db: Session) -> Tasks | None:
         .first()
     )
     if pending:
+        logger.debug("Claimed pending task %s (%s)", pending.id, pending.task_name)
         return pending
 
     retry_candidates = (
@@ -58,11 +68,18 @@ def poll_next_task(db: Session) -> Tasks | None:
             .first()
         )
         if task:
+            logger.debug(
+                "Claimed retrying task %s (%s), attempt %s",
+                task.id,
+                task.task_name,
+                task.retry_count + 1,
+            )
             return task
     return None
 
 
 def run_task(db: Session, task: Tasks) -> None:
+    logger.info("Running task %s (%s)", task.id, task.task_name)
     task.status = TaskStatus.RUNNING
     task.started_at = utcnow()
     db.commit()
@@ -73,6 +90,7 @@ def run_task(db: Session, task: Tasks) -> None:
         task.status = TaskStatus.SUCCESS
         task.result = result
         task.finished_at = utcnow()
+        logger.info("Task %s (%s) succeeded", task.id, task.task_name)
     except Exception as e:
         task.retry_count += 1
         if task.retry_count >= settings.MAX_RETRIES:
@@ -80,6 +98,21 @@ def run_task(db: Session, task: Tasks) -> None:
             task.finished_at = utcnow()
             task.result = {"error": str(e)}
             db.add(FailedTasks(task_id=task.id, fail_reason=str(e)))
+            logger.error(
+                "Task %s (%s) failed permanently after %s attempts: %s",
+                task.id,
+                task.task_name,
+                task.retry_count,
+                e,
+            )
         else:
             task.status = TaskStatus.RETRYING
+            logger.warning(
+                "Task %s (%s) failed (attempt %s/%s), will retry: %s",
+                task.id,
+                task.task_name,
+                task.retry_count,
+                settings.MAX_RETRIES,
+                e,
+            )
     db.commit()

@@ -18,6 +18,7 @@ class Settings:
     MAX_RETRIES: int = int(os.getenv("MAX_RETRIES", "3"))
     STALE_TASK_TIMEOUT: int = int(os.getenv("STALE_TASK_TIMEOUT", "300"))
     RETRY_BACKOFF_BASE: int = int(os.getenv("RETRY_BACKOFF_BASE", "5"))
+    LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
 
 
 settings = Settings()
