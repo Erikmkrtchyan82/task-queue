@@ -1,0 +1,12 @@
+.venv
+__pycache__
+*.py[cod]
+*.egg-info
+.git
+.gitignore
+.env
+.vscode
+*.md
+!README.md
+docker-compose.yml
+terminals
