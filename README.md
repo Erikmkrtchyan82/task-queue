@@ -10,8 +10,18 @@ Client → API (FastAPI) → PostgreSQL ← Worker (poll loop) → Executors
 
 - **API** — submit tasks, poll status/results
 - **PostgreSQL** — persistence and queue (DB polling, no Redis)
-- **Worker** — claims `pending` / `retrying` tasks and dispatches them
+- **Worker** — claims `pending` / `retrying` tasks and runs them in a thread pool
 - **Executors** — pluggable handlers registered by `task_name`
+
+### Concurrency
+
+Each worker process runs I/O-bound executors (e.g. email, HTTP) in a `ThreadPoolExecutor` sized by `WORKER_CONCURRENCY` (default 10). The poll loop claims tasks on the main thread; each thread gets its own DB session when writing results.
+
+Run multiple worker containers for horizontal scaling — task claiming uses `FOR UPDATE SKIP LOCKED`:
+
+```bash
+docker compose up --scale worker=3
+```
 
 ### Task lifecycle
 
@@ -94,6 +104,7 @@ POLL_INTERVAL=3
 MAX_RETRIES=3
 STALE_TASK_TIMEOUT=300
 RETRY_BACKOFF_BASE=5
+WORKER_CONCURRENCY=10
 LOG_LEVEL=INFO
 ```
 
@@ -110,6 +121,7 @@ Docker Compose overrides `POSTGRES_HOST` to `postgres` for app and worker contai
 | `MAX_RETRIES` | `3` | Max attempts before permanent failure |
 | `STALE_TASK_TIMEOUT` | `300` | Reset stuck `running` tasks after N seconds |
 | `RETRY_BACKOFF_BASE` | `5` | Base retry delay; grows exponentially |
+| `WORKER_CONCURRENCY` | `10` | Max concurrent tasks per worker process (thread pool) |
 | `LOG_LEVEL` | `INFO` | Log verbosity (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
 
 ## Adding a new executor
