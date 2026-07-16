@@ -12,7 +12,19 @@ A lightweight async task queue built with FastAPI, PostgreSQL, and a polling wor
 ## Quick start
 
 ```bash
-docker compose up
+docker compose up --build
+```
+
+Rebuild images after dependency changes:
+
+```bash
+docker compose build
+```
+
+Restart the worker after code changes (the API auto-reloads):
+
+```bash
+docker compose restart worker
 ```
 
 Services:
@@ -60,6 +72,7 @@ Copy `.env` and adjust as needed:
 | `MAX_RETRIES` | `3` | Max attempts before permanent failure |
 | `STALE_TASK_TIMEOUT` | `300` | Reset stuck `running` tasks after N seconds |
 | `RETRY_BACKOFF_BASE` | `5` | Base retry delay; grows exponentially |
+| `LOG_LEVEL` | `INFO` | Log verbosity (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
 
 ## Adding a new executor
 
@@ -81,6 +94,19 @@ def my_job(payload: dict) -> dict:
 ```bash
 uv sync
 docker compose up postgres -d
+alembic upgrade head
 uvicorn app.main:app --reload
 python -m app.worker.main
+```
+
+## Database migrations
+
+Schema changes are managed with Alembic. Migrations run automatically on API and worker startup.
+
+```bash
+# Apply migrations manually
+alembic upgrade head
+
+# Create a new migration after model changes
+alembic revision --autogenerate -m "describe change"
 ```

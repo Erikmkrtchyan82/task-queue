@@ -15,7 +15,11 @@ def recover_stale_tasks(db: Session) -> None:
     cutoff = utcnow() - timedelta(seconds=settings.STALE_TASK_TIMEOUT)
     stale_tasks = (
         db.query(Tasks)
-        .filter(Tasks.status == TaskStatus.RUNNING, Tasks.started_at < cutoff)
+        .filter(
+            Tasks.status == TaskStatus.RUNNING,
+            Tasks.started_at.isnot(None),
+            Tasks.started_at < cutoff,
+        )
         .all()
     )
     for task in stale_tasks:
@@ -34,6 +38,8 @@ def recover_stale_tasks(db: Session) -> None:
 def _retry_backoff_elapsed(task: Tasks) -> bool:
     delay = settings.RETRY_BACKOFF_BASE * (2 ** max(task.retry_count - 1, 0))
     reference = task.started_at or task.created_at
+    if reference is None:
+        return True
     return utcnow() >= reference + timedelta(seconds=delay)
 
 
