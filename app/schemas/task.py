@@ -9,7 +9,6 @@ from app.models.task import TaskStatus
 class TaskCreate(BaseModel):
     task_name: str
     payload: dict
-    retry_count: int | None = None
 
 
 class TaskResponse(BaseModel):
@@ -28,3 +27,10 @@ class TaskResult(BaseModel):
     result: dict | None = None
     created_at: datetime
     finished_at: datetime | None = None
+
+
+class TaskFailureResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    task_id: UUID
+    fail_reason: str

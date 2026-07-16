@@ -3,11 +3,20 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.models.task import Tasks
+from app.executors.registry import list_executors
+from app.models.task import FailedTasks, TaskStatus, Tasks
 from app.schemas.task import TaskCreate
 
+
 def create_task(db: Session, task: TaskCreate) -> Tasks:
-    new_task = Tasks(**task.model_dump())
+    available = list_executors()
+    if task.task_name not in available:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unknown task_name '{task.task_name}'. Available: {available}",
+        )
+
+    new_task = Tasks(task_name=task.task_name, payload=task.payload)
     db.add(new_task)
     db.commit()
     db.refresh(new_task)
@@ -22,3 +31,24 @@ def get_task(db: Session, task_id: UUID) -> Tasks:
             detail=f"Task with {task_id} id does not exist",
         )
     return task
+
+
+def list_tasks(
+    db: Session,
+    status: TaskStatus | None = None,
+    limit: int = 50,
+) -> list[Tasks]:
+    query = db.query(Tasks).order_by(Tasks.created_at.desc())
+    if status is not None:
+        query = query.filter(Tasks.status == status)
+    return query.limit(limit).all()
+
+
+def get_task_failure(db: Session, task_id: UUID) -> FailedTasks:
+    failure = db.query(FailedTasks).filter(FailedTasks.task_id == task_id).first()
+    if not failure:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No failure record for task {task_id}",
+        )
+    return failure
