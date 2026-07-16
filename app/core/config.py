@@ -20,5 +20,7 @@ class Settings:
     RETRY_BACKOFF_BASE: int = int(os.getenv("RETRY_BACKOFF_BASE", "5"))
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
 
+    WORKER_CONCURRENCY: int = int(os.getenv("WORKER_CONCURRENCY", "10"))
+
 
 settings = Settings()
