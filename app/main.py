@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.db.database import init_db
-from app.routers import tasks
+from app.routers import health, tasks
 
 
 def create_app() -> FastAPI:
@@ -15,6 +15,7 @@ def create_app() -> FastAPI:
         yield
 
     app = FastAPI(title="Task Queue", lifespan=lifespan)
+    app.include_router(health.router)
     app.include_router(tasks.router)
     return app
 
